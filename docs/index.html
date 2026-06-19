@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BTC SIGNAL DESK</title>
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#11161f;
+    --line:#1e2733;
+    --ink:#e6edf3;
+    --dim:#7d8896;
+    --amber:#ffb454;
+    --green:#3fb950;
+    --red:#ff6b6b;
+    --cyan:#56d4dd;
+    --hot:#ff5c5c;
+    --mono:'SF Mono',ui-monospace,'Cascadia Code','JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    padding:0 0 60px;
+  }
+  /* ---- header ---- */
+  header{
+    border-bottom:1px solid var(--line);
+    padding:18px 20px 14px;
+    display:flex;align-items:baseline;justify-content:space-between;
+    flex-wrap:wrap;gap:8px;
+    position:sticky;top:0;background:var(--bg);z-index:10;
+  }
+  .brand{display:flex;align-items:baseline;gap:12px}
+  .brand h1{
+    font-size:17px;font-weight:700;letter-spacing:2px;
+  }
+  .brand .dot{
+    width:8px;height:8px;border-radius:50%;background:var(--green);
+    display:inline-block;animation:pulse 2s infinite;
+  }
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .meta{font-size:11px;color:var(--dim);text-align:right;letter-spacing:.5px}
+  .meta b{color:var(--amber)}
+  /* ---- filter bar ---- */
+  .filters{
+    display:flex;gap:6px;padding:12px 20px;border-bottom:1px solid var(--line);
+    flex-wrap:wrap;overflow-x:auto;
+  }
+  .chip{
+    background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    padding:5px 11px;font-size:11px;font-family:var(--mono);
+    cursor:pointer;border-radius:2px;white-space:nowrap;letter-spacing:.5px;
+    transition:.15s;
+  }
+  .chip:hover{color:var(--ink);border-color:var(--dim)}
+  .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+  /* ---- list ---- */
+  .wrap{max-width:920px;margin:0 auto;padding:0 14px}
+  .row{
+    display:flex;gap:14px;padding:13px 6px;border-bottom:1px solid var(--line);
+    align-items:flex-start;transition:.12s;
+  }
+  .row:hover{background:var(--panel)}
+  .row.hot{position:relative}
+  .row.hot::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--hot);
+    box-shadow:0 0 8px var(--hot);
+  }
+  .tag{
+    flex-shrink:0;font-size:10px;letter-spacing:.5px;padding:2px 7px;
+    border:1px solid var(--line);border-radius:2px;color:var(--dim);
+    min-width:74px;text-align:center;margin-top:2px;
+  }
+  .tag.FED{color:var(--amber);border-color:var(--amber)}
+  .tag.WAR{color:var(--red);border-color:var(--red)}
+  .tag.INSTITUTIONAL{color:var(--cyan);border-color:var(--cyan)}
+  .tag.POLICY{color:#c39bff;border-color:#c39bff}
+  .tag.MACRO{color:var(--green);border-color:var(--green)}
+  .tag.CRYPTO{color:var(--dim)}
+  .body{flex:1;min-width:0}
+  .body a{color:var(--ink);text-decoration:none;font-size:14px;line-height:1.45}
+  .body a:hover{color:var(--amber);text-decoration:underline}
+  .sub{font-size:11px;color:var(--dim);margin-top:4px;display:flex;gap:10px;align-items:center}
+  .src{color:var(--cyan)}
+  .hotflag{color:var(--hot);font-weight:700;letter-spacing:1px}
+  .empty,.loading{text-align:center;color:var(--dim);padding:60px 20px;font-size:13px}
+  .err{color:var(--red)}
+  footer{text-align:center;color:var(--dim);font-size:10px;padding:30px 20px 0;letter-spacing:.5px}
+  @media(max-width:560px){
+    .tag{min-width:58px;font-size:9px}
+    .body a{font-size:13px}
+    .brand h1{font-size:14px}
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <h1>BTC SIGNAL DESK</h1>
+    </div>
+    <div class="meta">
+      <span id="updated">동기화 중…</span><br>
+      표시 <b id="shown">0</b> · 우선신호 <b id="hotcount">0</b>
+    </div>
+  </header>
+
+  <div class="filters" id="filters">
+    <button class="chip on" data-f="ALL">전체</button>
+    <button class="chip" data-f="HOT">🔴 우선신호</button>
+    <button class="chip" data-f="FED">🏛 연준</button>
+    <button class="chip" data-f="INSTITUTIONAL">🐋 기관</button>
+    <button class="chip" data-f="POLICY">⚖️ 규제</button>
+    <button class="chip" data-f="WAR">⚔️ 전쟁</button>
+    <button class="chip" data-f="MACRO">📊 거시</button>
+    <button class="chip" data-f="CRYPTO">🪙 크립토</button>
+  </div>
+
+  <div class="wrap">
+    <div id="list"><div class="loading">데이터 불러오는 중…</div></div>
+    <footer>SOURCE: bot.py → news.json · 15분마다 자동 갱신 · KST</footer>
+  </div>
+
+<script>
+let DATA = [];
+let FILTER = "ALL";
+
+function fmtTime(iso){
+  try{
+    const d = new Date(iso);
+    return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+  }catch(e){return "";}
+}
+function ago(iso){
+  const m = Math.floor((Date.now()-new Date(iso))/60000);
+  if(m<1)return "방금";
+  if(m<60)return m+"분 전";
+  const h=Math.floor(m/60);
+  if(h<24)return h+"시간 전";
+  return Math.floor(h/24)+"일 전";
+}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML;}
+
+function render(){
+  const list = document.getElementById("list");
+  let rows = DATA;
+  if(FILTER==="HOT") rows = DATA.filter(r=>r.high);
+  else if(FILTER!=="ALL") rows = DATA.filter(r=>r.cat===FILTER);
+
+  document.getElementById("shown").textContent = rows.length;
+
+  if(!rows.length){
+    list.innerHTML = '<div class="empty">해당 카테고리 뉴스가 아직 없습니다.<br>봇이 다음 주기에 채웁니다.</div>';
+    return;
+  }
+  list.innerHTML = rows.map(r=>`
+    <div class="row ${r.high?'hot':''}">
+      <span class="tag ${r.cat}">${r.label.replace(/^[^\s]+\s/,'')}</span>
+      <div class="body">
+        <a href="${r.link}" target="_blank" rel="noopener">${esc(r.title)}</a>
+        <div class="sub">
+          <span class="src">${esc(r.source)}</span>
+          <span>${ago(r.ts)}</span>
+          ${r.high?'<span class="hotflag">● 우선</span>':''}
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+function setFilters(){
+  document.querySelectorAll(".chip").forEach(c=>{
+    c.onclick=()=>{
+      document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+      c.classList.add("on");
+      FILTER=c.dataset.f;
+      render();
+    };
+  });
+}
+
+async function load(){
+  try{
+    const res = await fetch("news.json?t="+Date.now());
+    if(!res.ok) throw new Error("news.json 없음 (HTTP "+res.status+")");
+    const j = await res.json();
+    DATA = j.items||[];
+    document.getElementById("updated").textContent = "갱신 "+fmtTime(j.updated);
+    document.getElementById("hotcount").textContent = DATA.filter(r=>r.high).length;
+    render();
+  }catch(e){
+    document.getElementById("list").innerHTML =
+      '<div class="empty err">데이터를 불러오지 못했습니다.<br>'+esc(e.message)+
+      '<br><br>봇이 최소 1회 실행되어 news.json이 생성된 뒤 표시됩니다.</div>';
+    document.getElementById("updated").textContent = "오프라인";
+  }
+}
+
+setFilters();
+load();
+setInterval(load, 5*60*1000);  // 5분마다 자동 새로고침
+</script>
+</body>
+</html>
